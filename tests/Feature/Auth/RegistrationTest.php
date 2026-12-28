@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\WithEnvironmentVariable;
 use Tests\TestCase;
 
 class RegistrationTest extends TestCase
@@ -19,6 +20,22 @@ class RegistrationTest extends TestCase
         $this->get(route('register'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Auth/Register'));
+    }
+
+    #[WithEnvironmentVariable('RAILWAY_ENVIRONMENT_ID', 'test-environment')]
+    public function test_registration_redirect_uses_https_behind_the_railway_proxy(): void
+    {
+        Notification::fake();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '100.64.0.1'])
+            ->withHeader('X-Forwarded-Proto', 'https')
+            ->post('http://invite.example.test/register', [
+                'name' => 'Ada Lovelace',
+                'email' => 'ada@example.com',
+                'password' => 'password-123',
+                'password_confirmation' => 'password-123',
+            ])
+            ->assertRedirect('https://invite.example.test/verify-email');
     }
 
     public function test_new_users_can_register_and_receive_verification_email(): void
